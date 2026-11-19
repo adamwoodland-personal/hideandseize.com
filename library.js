@@ -19,13 +19,17 @@ export function loadBuiltIn() {
 	return loaded;
 }
 
-// The player's own maps, from localStorage; anything that doesn't check out is left out.
+// The player's own maps, from localStorage; anything that doesn't check out is left out, one entry at
+// a time (a broken entry is skipped, not allowed to break the list, the game or the editor).
 export function myMaps() {
 	let list = [];
 	try { const o = JSON.parse(localStorage.getItem(MY_MAPS)); if (o && Array.isArray(o.maps)) list = o.maps; } catch (e) { /* none, or unreadable */ }
 	return list.map((o) => {
-		const { def, errors } = parseMap({ ...o.file, id: o.id });
-		return def && !errors.length ? { ...def, id: o.id, mine: true, saved: typeof o.saved === 'string' ? o.saved : '', playable: !checkMap(def).errors.length } : null;
+		try {
+			if (!o || typeof o !== 'object' || typeof o.id !== 'string' || !o.id) return null; // (as rawMine keeps them)
+			const { def, errors } = parseMap({ ...o.file, id: o.id });
+			return def && !errors.length ? { ...def, id: o.id, mine: true, saved: typeof o.saved === 'string' ? o.saved : '', playable: !checkMap(def).errors.length } : null;
+		} catch (e) { return null; }
 	}).filter(Boolean);
 }
 function writeMine(list) {

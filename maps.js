@@ -70,6 +70,7 @@ export function mapFile(def) {
 export function checkMap(def) {
 	const errors = [], warnings = [], rows = def && def.rows;
 	if (!Array.isArray(rows) || !rows.length) return { errors: ['The map has no rows.'], warnings, stats: null };
+	if (!rows.every((r) => typeof r === 'string')) return { errors: ['Every row of the map must be text.'], warnings, stats: null };
 	const W = rows[0].length, H = rows.length * 2 - 1, mid = rows.length - 1;
 	if (rows.some((r) => r.length !== W)) errors.push('Every row must be the same width.');
 	if (W < LIMITS.minW || W > LIMITS.maxW) errors.push(`The width must be ${LIMITS.minW} to ${LIMITS.maxW} squares (it's ${W}).`);
@@ -87,7 +88,7 @@ export function checkMap(def) {
 	if (flags !== 1) errors.push(flags ? 'There should be one flag, not ' + flags + '.' : "There's no flag. Put Blue's flag (F) somewhere on Blue's half.");
 	if (!team) errors.push('There are no players. Place some (s r d h g) on Blue\'s half.');
 	if (team > LIMITS.maxTeam) errors.push(`At most ${LIMITS.maxTeam} players a side (there are ${team}).`);
-	if (errors.length) return { errors, warnings, stats: null };
+	if (errors.length) return { errors, warnings, stats: null }; // (so buildMap, which throws on these, only sees a sound map)
 	const m = buildMap(def, 0, 0), N = m.W * m.H;
 	const f = m.flags.blue;
 	if (f.x < 1 || f.x > W - 2 || f.y > H - 2) errors.push('The flag needs a square of room on every side for its base.');

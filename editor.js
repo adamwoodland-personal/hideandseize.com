@@ -382,9 +382,13 @@ $('copyBtn').addEventListener('click', async () => {
 	try { await navigator.clipboard.writeText(text); say('Copied the map file. Paste it anywhere (a message, an email) to share it.'); }
 	catch (e) { $('pasteText').value = text; $('pasteErr').textContent = 'The clipboard is blocked here: select the text and copy it yourself.'; $('pasteDlg').showModal(); $('pasteText').select(); }
 });
+// Whether the editor can lay a map out: rows of one width, at least the smallest size (the editor never
+// makes anything else). Any other problem opens and is listed by the checks, to be fixed here.
+const fits = (d) => d.rows.length >= LIMITS.minRows && d.rows.every((r) => r.length === d.rows[0].length && r.length >= LIMITS.minW);
 function openText(text, from) {
 	const { def: d, errors } = parseMap(text);
 	if (!d) return errors.join(' ');
+	if (!fits(d)) return checkMap(d).errors.join(' ');
 	if (dirty && !confirmLeave()) return null;
 	open({ ...d, id: newId(d.name) }, true);
 	say(`Opened “${d.name}” from ${from}${errors.length ? ` (${errors.join(' ')})` : ''}. Save it to keep it.`);
@@ -501,9 +505,12 @@ new ResizeObserver(() => { if (def) layout(); }).observe($('edWrap'));
 // ---- Start: the draft you were working on, or a blank map --------------------------------------------------------------
 try { await loadBuiltIn(); } catch (e) { say("The built-in maps couldn't be loaded (they're only needed to start from)."); }
 toolButtons();
-const draft = store.get(DRAFT);
-const dd = draft && draft.def && parseMap({ format: 'hide-and-seize-map', version: 1, id: draft.def.id || undefined, name: draft.def.name || 'Untitled', author: draft.def.author, blurb: draft.def.blurb, shuffle: draft.def.vary, blueHalf: draft.def.rows }).def;
-if (dd && dd.rows.length >= LIMITS.minRows && dd.rows.every((r) => r.length === dd.rows[0].length && r.length >= LIMITS.minW)) {
-	open({ ...dd, id: draft.def.id || '', name: draft.def.name || '' }, !!draft.dirty);
-} else open(blank(25, 37));
+// (a draft is only this browser's, but it can still be broken: anything odd in it means a blank map)
+try {
+	const draft = store.get(DRAFT), dr = draft && typeof draft.def === 'object' ? draft.def : null;
+	const name = dr && typeof dr.name === 'string' ? dr.name : '';
+	const dd = dr && parseMap({ format: 'hide-and-seize-map', version: 1, id: typeof dr.id === 'string' && dr.id ? dr.id : undefined, name: name || 'Untitled', author: dr.author, blurb: dr.blurb, shuffle: dr.vary, blueHalf: dr.rows }).def;
+	if (dd && fits(dd)) open({ ...dd, id: dd.id === dr.id ? dd.id : '', name }, !!draft.dirty);
+	else open(blank(25, 37));
+} catch (e) { open(blank(25, 37)); }
 window.__ED = { get def() { return def; }, apply: (x, y, t, erase) => { if (t) tool = t; remember(); return apply({ x, y }, erase); }, at: (x, y) => mid(x, y), get L() { return L; }, save, checks: () => checkMap(def), open };

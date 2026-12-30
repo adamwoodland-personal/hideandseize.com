@@ -50,3 +50,22 @@ code { background: var(--panel2); border-radius: 4px; padding: 0 4px; font-size:
 @media (max-width: 1000px) {
 	.ed { grid-template-columns: 180px minmax(0, 1fr) 280px; }
 }
+/* Phones: one column. The map stays in view at the top while the tools and the map's details scroll under it. */
+@media (max-width: 760px) {
+	.ed { display: flex; flex-direction: column; overflow-y: auto; }
+	.ed > * { flex: none; }
+	#edWrap { order: -1; position: sticky; top: 0; z-index: 2; height: 52dvh; background: var(--bg); border-bottom: 1px solid var(--line); }
+	.tools, .props { overflow: visible; border: 0; padding: 10px max(12px, env(safe-area-inset-right, 0px)) 10px max(12px, env(safe-area-inset-left, 0px)); }
+	.props { padding-bottom: calc(14px + env(safe-area-inset-bottom, 0px)); }
+	.props .card { display: flex; align-items: stretch; gap: 10px; } /* (not the game's two-column player card) */
+	.toolGrid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+	.toolGrid button { flex-direction: column; gap: 3px; padding: 6px 2px; font-size: 12px; text-align: center; }
+	/* (its own card may be scrolled away, so a message shows at the foot of the screen) */
+	#edMsg:not(:empty) {
+		position: fixed; left: 12px; right: 12px; bottom: calc(12px + env(safe-area-inset-bottom, 0px)); z-index: 3; margin: 0; padding: 8px 12px;
+		background: #0e131b; color: var(--ink); border: 1px solid var(--line); border-radius: 10px;
+	}
+	#edMsg.warnText { color: #ffd78a; }
+	h1 .sub { display: block; margin: 0; font-size: 12px; line-height: 1.2; }
+	.editor .actions { margin-left: auto; }
+}

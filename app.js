@@ -128,9 +128,9 @@ function panel() {
 			myTurn() && readyUnit(u) ? 'ready' : ''].join(' ').trim();
 		b.setAttribute('aria-pressed', String(ui.selected === u.id));
 		b.title = `${u.name} the ${roleName(u)} (${k + 1})`;
-		b.innerHTML = `<canvas class="pt"></canvas><span class="nm">${u.name}</span><span class="st">${state || '&nbsp;'}</span>`;
+		b.innerHTML = `<canvas class="pt"></canvas><span class="nm">${u.name}</span> <span class="st">${state || '&nbsp;'}</span>`;
 		portrait(b.querySelector('canvas'), u, 34, 42);
-		b.setAttribute('aria-label', `${u.name} the ${roleName(u)}${state ? ', ' + state : ''}`);
+		b.setAttribute('aria-label', `${u.name}${state ? ' ' + state : ''}, ${roleName(u)}`); // (starts with the words on the button, for voice control)
 		b.addEventListener('click', () => select(u.id));
 		li.append(b);
 		return li;

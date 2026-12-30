@@ -184,12 +184,14 @@ function apply(sq, erase) {
 	if (changed) { def.rows = rows; touched(); }
 	return changed;
 }
-function remember() { undo.push(JSON.stringify(def)); if (undo.length > 200) undo.shift(); redo.length = 0; buttons(); }
+// Undo and Redo go over the field only (ground, flag, players, size): the name, author, blurb and
+// shuffle typed since stay as they are, and so does the id a Save gave the map.
+function remember() { undo.push(JSON.stringify(def.rows)); if (undo.length > 200) undo.shift(); redo.length = 0; buttons(); }
 function back(from, to) {
 	if (!from.length) return;
-	to.push(JSON.stringify(def));
+	to.push(JSON.stringify(def.rows));
 	const size = `${def.rows.length}:${def.rows[0].length}`;
-	def = JSON.parse(from.pop());
+	def.rows = JSON.parse(from.pop());
 	fillProps();
 	if (size !== `${def.rows.length}:${def.rows[0].length}`) layout();
 	touched();
@@ -385,15 +387,34 @@ $('copyBtn').addEventListener('click', async () => {
 // Whether the editor can lay a map out: rows of one width, at least the smallest size (the editor never
 // makes anything else). Any other problem opens and is listed by the checks, to be fixed here.
 const fits = (d) => d.rows.length >= LIMITS.minRows && d.rows.every((r) => r.length === d.rows[0].length && r.length >= LIMITS.minW);
+// Returns what is wrong with the text, or null. With unsaved changes the map read waits while a dialog
+// asks: save them first, drop them, or cancel (back to the Paste dialog, its text still there).
+let waiting = null;
+const UNNAMED = 'Untitled map';
 function openText(text, from) {
 	const { def: d, errors } = parseMap(text);
 	if (!d) return errors.join(' ');
 	if (!fits(d)) return checkMap(d).errors.join(' ');
-	if (dirty && !confirmLeave()) return null;
-	open({ ...d, id: newId(d.name) }, true);
-	say(`Opened “${d.name}” from ${from}${errors.length ? ` (${errors.join(' ')})` : ''}. Save it to keep it.`);
+	waiting = (saved = '') => {
+		$('leaveDlg').close(); $('pasteDlg').close();
+		open({ ...d, id: newId(d.name) }, true);
+		say(`${saved}Opened “${d.name}” from ${from}${errors.length ? ` (${errors.join(' ')})` : ''}. Save it to keep it.`);
+	};
+	if (!dirty) { waiting(); return null; }
+	$('leaveText').textContent = def.name.trim()
+		? `“${def.name}” has changes you haven't saved. Save them before opening “${d.name}”? Opening without saving drops them.`
+		: `The map you're making hasn't been saved. Save it as “${UNNAMED}” before opening “${d.name}”? Opening without saving drops it.`;
+	$('leaveErr').textContent = '';
+	$('leaveDlg').showModal();
 	return null;
 }
+$('leaveDrop').addEventListener('click', () => waiting());
+$('leaveSave').addEventListener('click', () => {
+	if (!def.name.trim()) { def.name = UNNAMED; fillProps(); }
+	const name = def.name;
+	if (save()) waiting(`Saved “${name}”. `);
+	else $('leaveErr').textContent = $('edMsg').textContent;
+});
 $('importBtn').addEventListener('click', () => $('importFile').click());
 $('importFile').addEventListener('change', async () => {
 	const f = $('importFile').files[0];
@@ -405,11 +426,9 @@ $('importFile').addEventListener('change', async () => {
 });
 $('pasteBtn').addEventListener('click', () => { $('pasteText').value = ''; $('pasteErr').textContent = ''; $('pasteDlg').showModal(); });
 $('pasteGo').addEventListener('click', () => {
-	const err = openText($('pasteText').value, 'the pasted text');
-	if (err) { $('pasteErr').textContent = err; return; }
-	$('pasteDlg').close();
+	$('pasteErr').textContent = openText($('pasteText').value, 'the pasted text') || '';
 });
-// (an unsaved map is kept as a draft, so this only guards against losing work in one step)
+// Opening one of Your maps: the same button again within 6 seconds drops the changes.
 let leaveArmed = 0;
 function confirmLeave() {
 	if (Date.now() - leaveArmed < 6000) return true;
